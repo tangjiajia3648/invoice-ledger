@@ -506,7 +506,7 @@ function register(batch=false,prefill=null,variant='new',multi=null){
   const pendingEdit=!!record&&!faceLocked&&valid&&(!hasFace(record)||Number(face)!==Number(record.total));
   summary.hidden=!record&&!valid&&!warning;
   const shownFace=record?(hasFace(record)?money(record.total):'—'):(valid?money(face):'—');
-  summary.innerHTML='<span>'+(record?'已有台账票面金额':'票面含税金额')+' <span class="face-amount-help" role="button" tabindex="0" aria-label="票面金额说明" data-tooltip="整张发票的含税总金额，不是本次登记金额。">?</span> <strong>'+shownFace+'</strong></span><span class="reg-money-divider"></span><span>'+(pendingEdit?'本次可登记（按本次填写金额）':'本次可登记')+' <strong>'+(valid?money(signed):'—')+'</strong></span>'+(warning?'<div class="reg-ledger-warning" role="status">'+esc(warning)+'</div>':'');
+  summary.innerHTML='<span>'+(record?'已有台账票面金额':'票面含税金额')+' <span class="face-amount-help" role="button" tabindex="0" aria-label="票面金额说明" data-tooltip="整张发票的含税总金额，不是本次登记金额。">?</span> <strong>'+shownFace+'</strong></span><span>已匹配金额 <strong>'+money(record?amounts(record).matched:0)+'</strong></span><span class="reg-money-divider"></span><span>'+(pendingEdit?'本次可登记（按本次填写金额）':'本次可登记')+' <strong>'+(valid?money(signed):'—')+'</strong></span>'+(warning?'<div class="reg-ledger-warning" role="status">'+esc(warning)+'</div>':'');
   const editHint=$('#reg-face-edit-hint');if(editHint){editHint.hidden=!pendingEdit;editHint.textContent=pendingEdit?(hasFace(record)?'本次更正为':'本次填写')+money(face)+'，提交审核成功后'+(hasFace(record)?'更新':'补齐')+'台账票面金额。':'';}
   preview.hidden=!valid||!form.orders.length;
   if(valid){const remain=available-Math.abs(total());preview.innerHTML='<span>本次登记金额 <strong>'+money(total())+'</strong></span><span>'+(remain<0?'本次超出':'本次登记后剩余')+' <strong>'+money(remain<0?-remain:Number(face)<0?-remain:remain)+'</strong></span>';}
@@ -711,6 +711,8 @@ function register(batch=false,prefill=null,variant='new',multi=null){
   fileArea.querySelector('.invoice-ai-bar')?.remove();$('#reg-file-name').textContent=ledgerContext.file?.name||'—';
   fileArea.style.display='none';$('#actions button:last-child').textContent='保存并提交';
  }
+
+ if(variant==='new')organizeSharedRegistration(ticketInfoPanel.element,prefill,()=>form);
 
 }
 
@@ -1182,7 +1184,7 @@ function createTicketInfoPanel(host,getTarget,getNumber){
  function sync(force=false){const target=getTarget();if(!target){box.hidden=true;return;}box.hidden=false;const number=getNumber();
   if(target!==lastTarget||number!==lastNumber){if(lastTarget&&lastNumber&&lastTarget===target)cache.set(lastNumber,{...(lastTarget.info||{})});target.info=number===lastNumber&&target.info?target.info:{...(cache.get(number)||target.infoNumber===number&&target.info||ledgerTicketInfo(invoices.find(i=>i.number===number)))};target.infoNumber=number;lastTarget=target;lastNumber=number;force=true;}
   const record=invoices.find(i=>i.number===number);if(record?.synced){target.info=ledgerTicketInfo(record);force=true;}
-  for(const el of box.querySelectorAll('input')){el.readOnly=!!record?.synced;if(force||document.activeElement!==el)el.value=target.info?.[el.dataset.ticketInfo]??'';}
+  for(const el of box.querySelectorAll('input[data-ticket-info]')){el.readOnly=!!record?.synced;if(force||document.activeElement!==el)el.value=target.info?.[el.dataset.ticketInfo]??'';}
  }
  box.addEventListener('input',e=>{if(!e.target.dataset.ticketInfo)return;const t=getTarget();if(!t||e.target.readOnly)return;(t.info??={})[e.target.dataset.ticketInfo]=e.target.value;t.infoNumber=getNumber();});
  return {element:box,sync,apply(data){sync();const t=getTarget();if(!t||invoices.find(i=>i.number===getNumber())?.synced)return;for(const [k]of ticketInfoFields)if(data[k]!==undefined)(t.info??={})[k]=data[k];t.infoNumber=getNumber();sync(true);},demo(face){this.apply(demoTicketInfo(face));}};
@@ -1253,6 +1255,28 @@ function compactInvoiceRegistration(fileArea,ticketPanel,ledger){
  if(ledger){fileArea.style.display='none';mountLedgerFileAccess(ledger,$('#content'));}
  else $('#content').prepend(fileArea);
 }
+function organizeSharedRegistration(ticketPanel,ledger,getForm){
+ const host=$('#content');$('#dialog').classList.add('clear-registration');
+ function section(title,description){const el=document.createElement('section');el.className='clear-registration-section';el.innerHTML='<header><strong>'+title+'</strong><span>'+description+'</span></header>';return el;}
+ const invoice=section('1　当前发票','核对票面信息'),registration=section('2　本次登记','确认本次登记的业务归属'),orders=section('3　关联订单','选择订单并分配本次登记金额');
+ const grid=document.createElement('div');grid.className='clear-invoice-grid';
+ const faceLabel=$('#reg-face').closest('label');
+ const seller=document.createElement('label');seller.className='clear-long';seller.innerHTML='开票方名称<input id="current-invoice-seller" readonly placeholder="上传发票后识别带出">';grid.append(seller);
+ for(const id of ['reg-number','reg-code','reg-date','reg-over','reg-red-flush','reg-face']){const label=$('#'+id).closest('label');label.classList.remove('single-wide');if(id==='reg-number')label.classList.add('clear-long');grid.append(label);}
+ invoice.append(grid,ticketPanel);
+ const ticketGrid=ticketPanel.querySelector('.ticket-info-grid');ticketGrid.insertBefore(faceLabel,ticketGrid.children[3]);
+ ticketPanel.querySelector('.ticket-info-caption')?.remove();
+ const basic=$('.registration-basic-fields'),attachments=$('.registration-attachments'),remark=$('#reg-remark').closest('label');
+ basic.querySelector('.basic-supplier').childNodes[0].textContent='供应商 ';
+ registration.append(basic,remark,attachments,$('#reg-ledger-summary'));
+ const orderHeading=$('.single-orders-heading');orders.querySelector('header').append($('#reg-choose-orders'));orderHeading.remove();orders.append($('#reg-orders'),$('#reg-order-summary'),$('#reg-registration-preview'));
+ const oldHeadings=[...host.querySelectorAll(':scope > .single-heading')];oldHeadings.forEach(e=>e.remove());
+ const fileArea=$('#reg-single-file').closest('.single-file'),fileAccess=$('.ledger-file-access');
+ host.prepend(invoice,registration,orders);if(ledger){if(fileAccess)invoice.querySelector('header').after(fileAccess);}else invoice.querySelector('header').after(fileArea);
+ for(const empty of host.querySelectorAll(':scope > .single-form'))if(!empty.querySelector('input,select'))empty.remove();
+ function syncSeller(){const f=getForm();$('#current-invoice-seller').value=f.rawSeller||ledger?.invoiceSeller||ledger?.seller||'';}
+ host.addEventListener('input',syncSeller);host.addEventListener('change',syncSeller);host.addEventListener('click',()=>setTimeout(syncSeller,0));syncSeller();
+}
 const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.textContent=`
 .compact-invoice-registration #content{padding:16px 24px}
 .compact-invoice-registration .single-heading{background:none;border:0;border-bottom:1px solid #e5e9ef;border-radius:0;padding:8px 0;margin:10px 0;font-size:14px;min-height:0}
@@ -1278,6 +1302,23 @@ const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.te
 .ledger-file-access details{position:relative}.ledger-file-access summary{color:#1683ed;cursor:pointer}.ledger-file-access details table{position:absolute;top:22px;left:0;z-index:20;min-width:480px;background:white;box-shadow:0 4px 14px #203d5128}.ledger-file-access td{white-space:normal}
 @media(max-width:900px){.compact-invoice-registration .single-form,.compact-invoice-registration .ticket-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.compact-invoice-registration .single-form,.compact-invoice-registration .ticket-info-grid{grid-template-columns:1fr}.ledger-file-access details table{min-width:280px}}
+.clear-registration-section{margin:0 0 20px}
+.clear-registration .clear-registration-section>header{position:static;display:flex;align-items:center;gap:12px;background:transparent;border:0;border-bottom:1px solid #dce4ec;border-radius:0;box-shadow:none;padding:7px 0;margin:0 0 12px;min-height:0}
+.clear-registration-section>header strong{font-size:15px;color:#294963}.clear-registration .clear-registration-section>header>span{font-size:12px;color:#8593a0;background:none;border:0;padding:0}.clear-registration-section>header>button{margin-left:auto}
+.clear-registration .clear-invoice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px}
+.clear-registration .clear-invoice-grid label,.clear-registration-section>label{display:flex;flex-wrap:wrap;align-content:start;gap:5px;font-size:12px;color:#61758a}
+.clear-registration .clear-invoice-grid label>input,.clear-registration-section>label>input{width:100%;box-sizing:border-box;height:34px;font-size:13px;padding:6px 9px}
+.clear-registration .clear-invoice-grid .clear-long{grid-column:span 2}
+.clear-registration .ticket-info-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin-top:12px}
+.clear-registration .ticket-info-grid label:first-child{grid-column:span 2}
+.clear-registration .ticket-info-section{border:0;padding:0;margin:0}
+.clear-registration .registration-basic-fields{grid-template-columns:2fr 1fr 1fr}
+.clear-registration-section>label{margin:12px 0}.clear-registration .reg-ledger-summary{margin-top:12px;gap:16px;background:#f5f8fc}
+.clear-registration .reg-ledger-summary strong{font-size:18px}
+.clear-registration .single-orders-heading{display:none}
+.clear-registration .single-file{margin:0 0 12px!important}
+@media(max-width:900px){.clear-registration .clear-invoice-grid,.clear-registration .ticket-info-grid,.clear-registration .registration-basic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.clear-registration .registration-basic-fields .basic-supplier{grid-column:1/-1}}
+@media(max-width:560px){.clear-registration .clear-invoice-grid,.clear-registration .ticket-info-grid,.clear-registration .registration-basic-fields{grid-template-columns:1fr}.clear-registration .clear-invoice-grid .clear-long,.clear-registration .ticket-info-grid label:first-child{grid-column:auto}}
 `;document.head.append(compactInvoiceStyle);
 
 </script></html>
