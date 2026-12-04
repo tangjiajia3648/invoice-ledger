@@ -1257,8 +1257,8 @@ function compactInvoiceRegistration(fileArea,ticketPanel,ledger){
 }
 function organizeSharedRegistration(ticketPanel,ledger,getForm){
  const host=$('#content');$('#dialog').classList.add('clear-registration');
- function section(title,description){const el=document.createElement('section');el.className='clear-registration-section';el.innerHTML='<header><strong>'+title+'</strong><span>'+description+'</span></header>';return el;}
- const invoice=section('1　当前发票','核对票面信息'),registration=section('2　本次登记','确认本次登记的业务归属'),orders=section('3　关联订单','选择订单并分配本次登记金额');
+ function section(title){const el=document.createElement('section');el.className='clear-registration-section';el.innerHTML='<header><strong>'+title+'</strong></header>';return el;}
+ const invoice=section('发票信息'),registration=section('登记信息'),orders=section('关联订单');
  const grid=document.createElement('div');grid.className='clear-invoice-grid';
  const faceLabel=$('#reg-face').closest('label');
  const faceCaption=document.createElement('span');while(faceLabel.firstChild!==faceLabel.querySelector('input'))faceCaption.append(faceLabel.firstChild);faceLabel.prepend(faceCaption);
