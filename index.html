@@ -693,6 +693,7 @@ function register(batch=false,prefill=null,variant='new',multi=null){
   $('#content').scrollTop=0;render();
  }
  installRegisterScenarios(loadDemoScenario,variant);
+ if(variant==='new')compactInvoiceRegistration($('#reg-single-file').closest('.single-file'),ticketInfoPanel.element,prefill);
  if(ledgerEntry){
   $('#title').textContent='手动匹配 · 进项发票登记';form.rawSeller=ledgerContext.rawSeller;
   for(const key of ['date','code','over','category']){$('#reg-'+key).value=ledgerContext[key]||'';form[key]=ledgerContext[key]||'';}
@@ -708,7 +709,7 @@ function register(batch=false,prefill=null,variant='new',multi=null){
   form.info={...ledgerContext.info};form.infoNumber=prefill.number;ticketInfoPanel.sync(true);lookupLedger();syncLegacyRow();drawLedgerAmounts();aiFlow.sync();
   for(const id of ['reg-upload-first','reg-single-file','reg-file-remove','reg-file-recognize']){$('#'+id).hidden=true;$('#'+id).disabled=true;}
   fileArea.querySelector('.invoice-ai-bar')?.remove();$('#reg-file-name').textContent=ledgerContext.file?.name||'—';
-  if(variant==='legacy')fileArea.style.display='none';$('#actions button:last-child').textContent='保存并提交';
+  fileArea.style.display='none';$('#actions button:last-child').textContent='保存并提交';
  }
 
 }
@@ -1228,5 +1229,55 @@ function ledgerAssociationContext(invoice){
  const date=invoice.date||invoice.invoiceDate||card.date||'';
  return {rawSeller:invoice.invoiceSeller||invoice.sellerName||card.seller||invoice.seller||'',date,code:invoice.code||invoice.invoiceCode||card.code||'',over:invoice.over||invoice.overDate||card.over||date,category:invoice.category||invoice.invconfName||meta.category||'',agent:invoice.agent||meta.agent||'',info:{...(invoice.ticketInfo||(!invoice.synced?card.info:null)||{})},color:invoice.redFlag===true?'红字':invoice.redFlag===false?'蓝字':invoice.color||card.color||(Number(invoice.total)<0?'红字':'蓝字'),file};
 }
+function mountLedgerFileAccess(invoice,host){
+ const files=[],historical=[],seen=new Set();
+ function add(name,url,source){if(!url)return;const key=url;if(seen.has(key))return;seen.add(key);files.push({name:name||'发票文件',url,source});}
+ Object.entries(invoice.collectionFiles||{}).forEach(([kind,f])=>add(f?.name||kind,f?.url,'采集文件'));
+ for(const line of invoice.lines||[]){const meta=line.registrationMeta;const card=meta?.cards?.find(c=>c.number===invoice.number);
+  if(card?.file&&card.url)add(typeof card.file==='string'?card.file:card.file.name,card.url,'登记单 '+line.id);
+  if(meta?.attachments?.length&&!historical.some(x=>x.id===line.id))historical.push(line);
+ }
+ if(!files.length&&!historical.length)return;
+ const box=document.createElement('div');box.className='ledger-file-access';
+ box.innerHTML='<span>发票文件：</span>'+(files.length===1?'<button class="link" data-file-at="0">'+ticketEscape(files[0].name)+'</button><button class="link" data-file-at="0">查看</button>':files.length?'<details><summary>查看文件（'+files.length+'份）</summary><table class="small-table"><thead><tr><th>文件</th><th>来源</th><th>操作</th></tr></thead><tbody>'+files.map((f,k)=>'<tr><td>'+ticketEscape(f.name)+'</td><td>'+ticketEscape(f.source)+'</td><td><button class="link" data-file-at="'+k+'">查看</button></td></tr>').join('')+'</tbody></table></details>':'')+historical.map(l=>'<button class="link" data-original-registration="'+ticketEscape(l.id)+'">查看原登记附件（'+ticketEscape(l.id)+'）</button>').join('');
+ host.prepend(box);box.onclick=e=>{const f=e.target.closest('[data-file-at]');if(f)openInvoiceFile(files[Number(f.dataset.fileAt)].url);const original=e.target.closest('[data-original-registration]');if(original){
+  const content=$('#content'),actions=$('#actions'),saved=[...content.childNodes],buttons=[...actions.childNodes],title=$('#title').textContent,classes=$('#dialog').className,scroll=content.scrollTop;
+  saved.forEach(n=>n.remove());buttons.forEach(n=>n.remove());registrationDetail(invoice,original.dataset.originalRegistration);
+  const back=document.createElement('button');back.textContent='返回人工匹配';back.onclick=()=>{content.replaceChildren(...saved);actions.replaceChildren(...buttons);$('#title').textContent=title;$('#dialog').className=classes;content.scrollTop=scroll;};actions.replaceChildren(back);
+ }};
+}
+function compactInvoiceRegistration(fileArea,ticketPanel,ledger){
+ $('#dialog').classList.add('compact-invoice-registration');
+ const body=ticketPanel.querySelector('.ticket-info-editor');if(body)body.hidden=false;
+ const toggle=ticketPanel.querySelector('.ticket-info-toggle');if(toggle){toggle.hidden=true;const title=document.createElement('div');title.className='ticket-info-caption';title.textContent='其他票面信息';ticketPanel.prepend(title);}
+ if(ledger){fileArea.style.display='none';mountLedgerFileAccess(ledger,$('#content'));}
+ else $('#content').prepend(fileArea);
+}
+const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.textContent=`
+.compact-invoice-registration #content{padding:16px 24px}
+.compact-invoice-registration .single-heading{background:none;border:0;border-bottom:1px solid #e5e9ef;border-radius:0;padding:8px 0;margin:10px 0;font-size:14px;min-height:0}
+.compact-invoice-registration .single-heading:before,.compact-invoice-registration .single-heading strong:before{display:none}
+.compact-invoice-registration .single-heading strong{font-size:14px;border-left:0;padding-left:0}
+.compact-invoice-registration .single-form{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px;padding:0;margin:0 0 12px}
+.compact-invoice-registration .single-form label{gap:5px;font-size:12px}
+.compact-invoice-registration .single-form input,.compact-invoice-registration .single-form select,.compact-invoice-registration .ticket-info-grid input{height:32px;min-height:32px;padding:5px 9px;font-size:12px}
+.compact-invoice-registration .single-form .single-wide{grid-column:1/-1}
+.compact-invoice-registration .single-form label:has(#reg-red-flush){grid-column:auto}
+.compact-invoice-registration .single-file{padding:5px 0 12px!important;gap:10px}
+.compact-invoice-registration .single-file>label{flex:0 0 auto;background:none;border:0;padding:0;margin:0;font-size:13px}
+.compact-invoice-registration .single-file>label:before{display:none}
+.compact-invoice-registration .registration-attachments{padding:0 0 10px;margin:0}
+.compact-invoice-registration .registration-attachments>label{flex-direction:row;align-items:center;gap:14px}
+.compact-invoice-registration .ticket-info-section{padding:8px 0;margin:0 0 10px}
+.compact-invoice-registration .ticket-info-caption{font-weight:600;font-size:13px;margin:0 0 8px}
+.compact-invoice-registration .ticket-info-toggle[hidden]{display:none}
+.compact-invoice-registration .ticket-info-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+.compact-invoice-registration .ticket-info-grid label{font-size:12px}
+.compact-invoice-registration .ticket-info-editor>.subtle{display:none}
+.compact-invoice-registration .ledger-file-access{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:4px 0 12px;border-bottom:1px solid #e5e9ef;margin-bottom:10px;font-size:12px}
+.ledger-file-access details{position:relative}.ledger-file-access summary{color:#1683ed;cursor:pointer}.ledger-file-access details table{position:absolute;top:22px;left:0;z-index:20;min-width:480px;background:white;box-shadow:0 4px 14px #203d5128}.ledger-file-access td{white-space:normal}
+@media(max-width:900px){.compact-invoice-registration .single-form,.compact-invoice-registration .ticket-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.compact-invoice-registration .single-form,.compact-invoice-registration .ticket-info-grid{grid-template-columns:1fr}.ledger-file-access details table{min-width:280px}}
+`;document.head.append(compactInvoiceStyle);
 
 </script></html>
