@@ -321,7 +321,7 @@ function render(){
  const canOther=invoice.synced&&!a.matched&&!invoice.otherSystem;
  const menu='<details class="row-menu"><summary aria-label="发票操作">⋮</summary><div>'+
  '<button class="link" data-invoice-detail="'+invoice.number+'">详情</button>'+
- '<button class="link" data-match="'+invoice.number+'" '+(canMatch?'':'disabled title="当前发票无可登记额度或已在其他系统匹配"')+'>关联订单</button>'+
+ '<button class="link" data-match="'+invoice.number+'" '+(canMatch?'':'disabled title="当前发票无可登记额度或已在其他系统匹配"')+'>手动匹配</button>'+
  '<button class="link" data-other="'+invoice.number+'" '+(canOther?'':'disabled title="已有登记或状态不满足原操作条件"')+'>标记为其他系统匹配</button>'+
  '<button class="link" data-ledger-history="'+invoice.number+'">台账变更记录</button>'+
  '</div></details>';
@@ -694,7 +694,7 @@ function register(batch=false,prefill=null,variant='legacy',multi=null){
  }
  installRegisterScenarios(loadDemoScenario,variant);
  if(ledgerEntry){
-  $('#title').textContent='关联订单';form.rawSeller=ledgerContext.rawSeller;
+  $('#title').textContent='手动匹配 · 进项发票登记';form.rawSeller=ledgerContext.rawSeller;
   for(const key of ['date','code','over','category']){$('#reg-'+key).value=ledgerContext[key]||'';form[key]=ledgerContext[key]||'';}
   form.color=ledgerContext.color;$('#reg-color').value=form.color;$('#reg-red-flush').checked=form.color==='红字';
   $('#reg-number').value=prefill.number;$('#reg-number').readOnly=true;$('#reg-supplier').value=prefill.seller;$('#reg-supplier').readOnly=true;
@@ -708,7 +708,7 @@ function register(batch=false,prefill=null,variant='legacy',multi=null){
   form.info={...ledgerContext.info};form.infoNumber=prefill.number;ticketInfoPanel.sync(true);lookupLedger();syncLegacyRow();drawLedgerAmounts();aiFlow.sync();
   for(const id of ['reg-upload-first','reg-single-file','reg-file-remove','reg-file-recognize']){$('#'+id).hidden=true;$('#'+id).disabled=true;}
   fileArea.querySelector('.invoice-ai-bar')?.remove();$('#reg-file-name').textContent=ledgerContext.file?.name||'—';
-  $('#actions button:last-child').textContent='提交';
+  if(variant==='legacy')fileArea.style.display='none';$('#actions button:last-child').textContent='保存并提交';
  }
 
 }
