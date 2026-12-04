@@ -1320,6 +1320,27 @@ const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.te
 .clear-registration .single-file{margin:0 0 12px!important}
 @media(max-width:900px){.clear-registration .clear-invoice-grid,.clear-registration .ticket-info-grid,.clear-registration .registration-basic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.clear-registration .registration-basic-fields .basic-supplier{grid-column:1/-1}}
 @media(max-width:560px){.clear-registration .clear-invoice-grid,.clear-registration .ticket-info-grid,.clear-registration .registration-basic-fields{grid-template-columns:1fr}.clear-registration .clear-invoice-grid .clear-long,.clear-registration .ticket-info-grid label:first-child{grid-column:auto}}
+/* Keep the existing workflow; apply one consistent PC form density. */
+.clear-registration #content{padding:12px 20px;font-size:13px;line-height:1.4;letter-spacing:normal}
+.clear-registration .clear-registration-section{margin-bottom:12px}
+.clear-registration .clear-registration-section>header{padding:5px 0;margin-bottom:9px;gap:10px;line-height:22px}
+.clear-registration .clear-registration-section>header strong{font-size:14px;font-weight:600;letter-spacing:normal}
+.clear-registration .clear-registration-section>header>span{font-size:12px;line-height:18px}
+.clear-registration .clear-invoice-grid,.clear-registration .ticket-info-grid,.clear-registration .registration-basic-fields{column-gap:14px;row-gap:9px}
+.clear-registration .ticket-info-grid{padding:0;margin-top:9px}
+.clear-registration .clear-invoice-grid label,.clear-registration .ticket-info-grid label,.clear-registration .registration-basic-fields label,.clear-registration-section>label{font-size:12px;line-height:18px;gap:3px;margin:0;letter-spacing:normal}
+.clear-registration .clear-invoice-grid label>input,.clear-registration .ticket-info-grid input,.clear-registration .registration-basic-fields input,.clear-registration .registration-basic-fields select,.clear-registration-section>label>input{height:30px;min-height:30px;padding:4px 8px;line-height:20px;font-size:13px;border-radius:3px}
+.clear-registration .clear-invoice-grid input[type=checkbox]{height:14px;min-height:14px;width:14px;padding:0}
+.clear-registration .registration-basic-fields{margin-bottom:9px}
+.clear-registration .clear-registration-section>label{margin:0 0 9px}
+.clear-registration .registration-attachments{padding:0;margin:0}
+.clear-registration .registration-attachments>label{font-size:12px;gap:12px;line-height:30px}
+.clear-registration .ledger-file-access{padding:0 0 8px;margin-bottom:9px;gap:8px;line-height:24px}
+.clear-registration .reg-ledger-summary{margin:9px 0 0;padding:8px 12px;gap:14px;font-size:12px;line-height:22px}
+.clear-registration .reg-ledger-summary strong{font-size:16px;line-height:22px;margin-left:5px}
+.clear-registration #content .small-table th,.clear-registration #content .small-table td{padding:7px 9px;line-height:1.4}
+.clear-registration #actions{padding:10px 20px;gap:10px}
+.clear-registration #actions button{font-size:13px;min-height:32px;padding:6px 16px}
 `;document.head.append(compactInvoiceStyle);
 
 </script></html>
