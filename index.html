@@ -1239,9 +1239,9 @@ function mountLedgerFileAccess(invoice,host){
   if(card?.file&&card.url)add(typeof card.file==='string'?card.file:card.file.name,card.url,'登记单 '+line.id);
   if(meta?.attachments?.length&&!historical.some(x=>x.id===line.id))historical.push(line);
  }
- if(!files.length&&!historical.length)return;
  const box=document.createElement('div');box.className='ledger-file-access';
  box.innerHTML='<span>发票文件：</span>'+(files.length===1?'<button class="link" data-file-at="0">'+ticketEscape(files[0].name)+'</button><button class="link" data-file-at="0">查看</button>':files.length?'<details><summary>查看文件（'+files.length+'份）</summary><table class="small-table"><thead><tr><th>文件</th><th>来源</th><th>操作</th></tr></thead><tbody>'+files.map((f,k)=>'<tr><td>'+ticketEscape(f.name)+'</td><td>'+ticketEscape(f.source)+'</td><td><button class="link" data-file-at="'+k+'">查看</button></td></tr>').join('')+'</tbody></table></details>':'')+historical.map(l=>'<button class="link" data-original-registration="'+ticketEscape(l.id)+'">查看原登记附件（'+ticketEscape(l.id)+'）</button>').join('');
+ if(!files.length&&!historical.length)box.innerHTML='<span>发票文件：</span><span class="file-unavailable">暂无可查看的发票文件</span>';
  host.prepend(box);box.onclick=e=>{const f=e.target.closest('[data-file-at]');if(f)openInvoiceFile(files[Number(f.dataset.fileAt)].url);const original=e.target.closest('[data-original-registration]');if(original){
   const content=$('#content'),actions=$('#actions'),saved=[...content.childNodes],buttons=[...actions.childNodes],title=$('#title').textContent,classes=$('#dialog').className,scroll=content.scrollTop;
   saved.forEach(n=>n.remove());buttons.forEach(n=>n.remove());registrationDetail(invoice,original.dataset.originalRegistration);
@@ -1269,14 +1269,23 @@ function organizeSharedRegistration(ticketPanel,ledger,getForm){
  ticketPanel.querySelector('.ticket-info-caption')?.remove();
  const basic=$('.registration-basic-fields'),attachments=$('.registration-attachments'),remark=$('#reg-remark').closest('label');
  basic.querySelector('.basic-supplier').childNodes[0].textContent='供应商 ';
- registration.append(basic,remark,attachments,$('#reg-ledger-summary'));
+ const moneySummary=$('#reg-ledger-summary');registration.append(basic,remark,attachments);
  const orderHeading=$('.single-orders-heading');orders.querySelector('header').append($('#reg-choose-orders'));orderHeading.remove();orders.append($('#reg-orders'),$('#reg-order-summary'),$('#reg-registration-preview'));
  const oldHeadings=[...host.querySelectorAll(':scope > .single-heading')];oldHeadings.forEach(e=>e.remove());
  const fileArea=$('#reg-single-file').closest('.single-file'),fileAccess=$('.ledger-file-access');
  host.prepend(invoice,registration,orders);if(ledger){if(fileAccess)invoice.querySelector('header').after(fileAccess);}else invoice.querySelector('header').after(fileArea);
+ invoice.querySelector('header').after(moneySummary);installOriginalAttachmentList();
  for(const empty of host.querySelectorAll(':scope > .single-form'))if(!empty.querySelector('input,select'))empty.remove();
  function syncSeller(){const f=getForm();$('#current-invoice-seller').value=f.rawSeller||ledger?.invoiceSeller||ledger?.seller||'';}
  host.addEventListener('input',syncSeller);host.addEventListener('change',syncSeller);host.addEventListener('click',()=>setTimeout(syncSeller,0));syncSeller();
+}
+function installOriginalAttachmentList(){
+ const input=$('#reg-attachments'),button=$('#reg-attachments-upload'),name=$('#reg-attachments-name');if(!input||!button)return;
+ let files=[];const urls=new Map();button.classList.add('primary');button.textContent='📎 上传附件';name.hidden=true;
+ const list=document.createElement('div');list.className='pc-attachment-list';input.closest('label').after(list);
+ function draw(){const transfer=new DataTransfer();files.forEach(f=>transfer.items.add(f));input.files=transfer.files;name.textContent=files.map(f=>f.name).join('、');list.innerHTML=files.map((f,k)=>'<div><button class="link" data-preview-attachment="'+k+'">'+ticketEscape(f.name)+'</button><button class="link" data-remove-attachment="'+k+'" aria-label="删除附件 '+ticketEscape(f.name)+'">×</button></div>').join('');}
+ input.onchange=()=>{for(const f of input.files){if(!files.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))files.push(f);}draw();};
+ list.onclick=e=>{const preview=e.target.closest('[data-preview-attachment]'),remove=e.target.closest('[data-remove-attachment]');if(preview){const f=files[Number(preview.dataset.previewAttachment)];if(!urls.has(f))urls.set(f,URL.createObjectURL(f));openInvoiceFile(urls.get(f));}if(remove){const f=files.splice(Number(remove.dataset.removeAttachment),1)[0];if(urls.has(f)){URL.revokeObjectURL(urls.get(f));urls.delete(f);}draw();}};
 }
 const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.textContent=`
 .compact-invoice-registration #content{padding:16px 24px}
@@ -1341,6 +1350,12 @@ const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.te
 .clear-registration #content .small-table th,.clear-registration #content .small-table td{padding:7px 9px;line-height:1.4}
 .clear-registration #actions{padding:10px 20px;gap:10px}
 .clear-registration #actions button{font-size:13px;min-height:32px;padding:6px 16px}
+.clear-registration .clear-registration-section>header+#reg-ledger-summary{margin:0 0 9px}
+.clear-registration .pc-attachment-list{margin:3px 0 0 66px;max-width:600px}
+.clear-registration .pc-attachment-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:26px}
+.clear-registration .pc-attachment-list button{font-size:12px;padding:2px 0;text-align:left;overflow-wrap:anywhere}
+.clear-registration .attachment-controls #reg-attachments-upload{background:#409eff;color:#fff;border:1px solid #409eff;border-radius:3px;font-size:12px;padding:6px 12px;min-height:30px}
+.clear-registration .file-unavailable{color:#9099a3}
 `;document.head.append(compactInvoiceStyle);
 
 </script></html>
