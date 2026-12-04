@@ -1281,6 +1281,17 @@ function organizeSharedRegistration(ticketPanel,ledger,getForm){
  for(const empty of host.querySelectorAll(':scope > .single-form'))if(!empty.querySelector('input,select'))empty.remove();
  function syncSeller(){const f=getForm();$('#current-invoice-seller').value=f.rawSeller||ledger?.invoiceSeller||ledger?.seller||'';}
  host.addEventListener('input',syncSeller);host.addEventListener('change',syncSeller);host.addEventListener('click',()=>setTimeout(syncSeller,0));syncSeller();
+ if(ledger)compactMatchedTicket(invoice);
+}
+function compactMatchedTicket(section){
+ section.classList.add('matched-ticket-readout');
+ for(const label of section.querySelectorAll('.clear-invoice-grid label,.ticket-info-grid label')){
+  const input=label.querySelector('input');if(!input||input.id==='reg-face'||input.id==='reg-over')continue;
+  if(input.id==='reg-date'&&!input.value){label.classList.add('matched-ticket-missing');continue;}
+  const value=document.createElement('span');value.className='matched-ticket-value';value.textContent=input.type==='checkbox'?(input.checked?'是（红字发票）':'否'):input.value||'—';value.title=value.textContent;
+  const caption=[...label.childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim());if(caption)caption.textContent=caption.textContent.trim()+'：';
+  label.classList.add('matched-ticket-field');label.append(value);
+ }
 }
 function installOriginalAttachmentList(){
  const input=$('#reg-attachments'),button=$('#reg-attachments-upload'),name=$('#reg-attachments-name');if(!input||!button)return;
@@ -1359,6 +1370,13 @@ const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.te
 .clear-registration .pc-attachment-list button{font-size:12px;padding:2px 0;text-align:left;overflow-wrap:anywhere}
 .clear-registration .attachment-controls #reg-attachments-upload{background:#409eff;color:#fff;border:1px solid #409eff;border-radius:3px;font-size:12px;line-height:18px;padding:3px 8px;min-height:24px;height:24px;box-shadow:none}
 .clear-registration .file-unavailable{color:#9099a3}
+.clear-registration .matched-ticket-readout .clear-invoice-grid,.clear-registration .matched-ticket-readout .ticket-info-grid{row-gap:6px;column-gap:16px}
+.clear-registration .matched-ticket-readout .matched-ticket-field{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:baseline;gap:7px;min-height:22px;line-height:22px}
+.clear-registration .matched-ticket-readout .matched-ticket-field>b,.clear-registration .matched-ticket-readout .matched-ticket-field>input,.clear-registration .matched-ticket-readout .matched-ticket-field>select,.clear-registration .matched-ticket-readout .matched-ticket-field>small,.clear-registration .matched-ticket-readout .matched-ticket-field>span:not(.matched-ticket-value){display:none!important}
+.clear-registration .matched-ticket-value{display:inline;min-width:0;color:#33495d;overflow-wrap:anywhere;line-height:22px}
+.clear-registration .matched-ticket-readout .ticket-info-grid{margin-top:6px}
+.clear-registration .matched-ticket-missing{display:flex;flex-direction:row;align-items:center;flex-wrap:nowrap;gap:6px}
+.clear-registration .matched-ticket-missing>input{height:26px;min-height:26px;max-width:150px}
 `;document.head.append(compactInvoiceStyle);
 // Supply explicitly labelled sample originals for the existing prototype seed records only.
 for(const invoice of invoices){if(Object.values(invoice.collectionFiles||{}).some(f=>f?.url)||(invoice.lines||[]).some(l=>l.registrationMeta?.cards?.some(c=>c.number===invoice.number&&c.url)))continue;const file=makeDemoInvoiceFile(invoice.number,invoice.total??'unknown');invoice.prototypeFiles=[{name:'发票-'+invoice.number+'（原型示例）.pdf',url:URL.createObjectURL(file)}];}
