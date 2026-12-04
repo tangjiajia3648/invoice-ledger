@@ -1258,6 +1258,7 @@ function compactInvoiceRegistration(fileArea,ticketPanel,ledger){
 }
 function organizeSharedRegistration(ticketPanel,ledger,getForm){
  const host=$('#content');$('#dialog').classList.add('clear-registration');
+ const dateCaption=[...$('#reg-date').closest('label').childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.includes('发票日期'));if(dateCaption)dateCaption.textContent=dateCaption.textContent.replace('发票日期','开票日期');
  function section(title){const el=document.createElement('section');el.className='clear-registration-section';el.innerHTML='<header><strong>'+title+'</strong></header>';return el;}
  const invoice=section('发票信息'),registration=section('登记信息'),orders=section('关联订单');
  const grid=document.createElement('div');grid.className='clear-invoice-grid';
@@ -1379,6 +1380,8 @@ const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.te
 .clear-registration .matched-ticket-missing>input{height:26px;min-height:26px;max-width:150px}
 `;document.head.append(compactInvoiceStyle);
 // Supply explicitly labelled sample originals for the existing prototype seed records only.
+// Complete sample invoice data once at boot; never derive tax/buyer/date for new user records.
+for(const invoice of invoices){invoice.date=invoice.date||'2026-11-25';if(hasFace(invoice))invoice.ticketInfo={...demoTicketInfo(invoice.total),...(invoice.ticketInfo||{})};}
 for(const invoice of invoices){if(Object.values(invoice.collectionFiles||{}).some(f=>f?.url)||(invoice.lines||[]).some(l=>l.registrationMeta?.cards?.some(c=>c.number===invoice.number&&c.url)))continue;const file=makeDemoInvoiceFile(invoice.number,invoice.total??'unknown');invoice.prototypeFiles=[{name:'发票-'+invoice.number+'（原型示例）.pdf',url:URL.createObjectURL(file)}];}
 
 </script></html>
