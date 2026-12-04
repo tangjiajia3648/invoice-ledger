@@ -655,7 +655,7 @@ function register(batch=false,prefill=null,variant='new',multi=null){
  if(form.orders.some(o=>!Number.isFinite(Number(o.amount))||Number(o.amount)===0||Number(o.amount)*Number(form.face)<=0))return error('订单金额必须非零，且与票面金额同为正数或同为负数。');
  if(form.orders.some(o=>Math.abs(Number(o.amount))>Math.abs(o.available)))return error('本次订单关联金额超过订单可登记金额，请调整。');
  if(form.apportion.reduce((sum,s)=>sum+cents(s.amount),0)!==cents(total()))return error('业务员分摊合计必须等于本次登记价税合计。','reg-apportion-open');
- if(!form.over)return error('请填写发票超期日期。','reg-over');
+ if(variant==='legacy'&&!form.over)return error('请填写发票超期日期。','reg-over');
  let invoice=invoices.find(i=>i.number===form.number);const amount=total();
  if(invoice&&invoice.seller!==form.supplier)return error('该票号已有台账，其供应商与当前选择不一致，请核对。','reg-supplier');
  if(invoice?.otherSystem)return error('该发票已在其他系统匹配，不能继续登记。');
@@ -1235,6 +1235,7 @@ function mountLedgerFileAccess(invoice,host){
  const files=[],historical=[],seen=new Set();
  function add(name,url,source){if(!url)return;const key=url;if(seen.has(key))return;seen.add(key);files.push({name:name||'发票文件',url,source});}
  Object.entries(invoice.collectionFiles||{}).forEach(([kind,f])=>add(f?.name||kind,f?.url,'采集文件'));
+ (invoice.prototypeFiles||[]).forEach(f=>add(f.name,f.url,'原型示例文件'));
  for(const line of invoice.lines||[]){const meta=line.registrationMeta;const card=meta?.cards?.find(c=>c.number===invoice.number);
   if(card?.file&&card.url)add(typeof card.file==='string'?card.file:card.file.name,card.url,'登记单 '+line.id);
   if(meta?.attachments?.length&&!historical.some(x=>x.id===line.id))historical.push(line);
@@ -1275,6 +1276,8 @@ function organizeSharedRegistration(ticketPanel,ledger,getForm){
  const fileArea=$('#reg-single-file').closest('.single-file'),fileAccess=$('.ledger-file-access');
  host.prepend(invoice,registration,orders);if(ledger){if(fileAccess)invoice.querySelector('header').after(fileAccess);}else invoice.querySelector('header').after(fileArea);
  invoice.querySelector('header').after(moneySummary);installOriginalAttachmentList();
+ $('#reg-over').closest('label').style.display='none';
+ if(ledger){faceLabel.style.display='none';if(!ledger.synced){const correct=document.createElement('button');correct.className='link';correct.textContent='更正票面金额';correct.onclick=()=>{faceLabel.style.display='';$('#reg-face').focus();};invoice.querySelector('header').append(correct);}}
  for(const empty of host.querySelectorAll(':scope > .single-form'))if(!empty.querySelector('input,select'))empty.remove();
  function syncSeller(){const f=getForm();$('#current-invoice-seller').value=f.rawSeller||ledger?.invoiceSeller||ledger?.seller||'';}
  host.addEventListener('input',syncSeller);host.addEventListener('change',syncSeller);host.addEventListener('click',()=>setTimeout(syncSeller,0));syncSeller();
@@ -1354,8 +1357,10 @@ const compactInvoiceStyle=document.createElement('style');compactInvoiceStyle.te
 .clear-registration .pc-attachment-list{margin:3px 0 0 66px;max-width:600px}
 .clear-registration .pc-attachment-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:26px}
 .clear-registration .pc-attachment-list button{font-size:12px;padding:2px 0;text-align:left;overflow-wrap:anywhere}
-.clear-registration .attachment-controls #reg-attachments-upload{background:#409eff;color:#fff;border:1px solid #409eff;border-radius:3px;font-size:12px;padding:6px 12px;min-height:30px}
+.clear-registration .attachment-controls #reg-attachments-upload{background:#409eff;color:#fff;border:1px solid #409eff;border-radius:3px;font-size:12px;line-height:18px;padding:3px 8px;min-height:24px;height:24px;box-shadow:none}
 .clear-registration .file-unavailable{color:#9099a3}
 `;document.head.append(compactInvoiceStyle);
+// Supply explicitly labelled sample originals for the existing prototype seed records only.
+for(const invoice of invoices){if(Object.values(invoice.collectionFiles||{}).some(f=>f?.url)||(invoice.lines||[]).some(l=>l.registrationMeta?.cards?.some(c=>c.number===invoice.number&&c.url)))continue;const file=makeDemoInvoiceFile(invoice.number,invoice.total??'unknown');invoice.prototypeFiles=[{name:'发票-'+invoice.number+'（原型示例）.pdf',url:URL.createObjectURL(file)}];}
 
 </script></html>
