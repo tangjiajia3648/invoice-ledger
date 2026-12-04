@@ -1261,6 +1261,7 @@ function organizeSharedRegistration(ticketPanel,ledger,getForm){
  const invoice=section('1　当前发票','核对票面信息'),registration=section('2　本次登记','确认本次登记的业务归属'),orders=section('3　关联订单','选择订单并分配本次登记金额');
  const grid=document.createElement('div');grid.className='clear-invoice-grid';
  const faceLabel=$('#reg-face').closest('label');
+ const faceCaption=document.createElement('span');while(faceLabel.firstChild!==faceLabel.querySelector('input'))faceCaption.append(faceLabel.firstChild);faceLabel.prepend(faceCaption);
  const seller=document.createElement('label');seller.className='clear-long';seller.innerHTML='开票方名称<input id="current-invoice-seller" readonly placeholder="上传发票后识别带出">';grid.append(seller);
  for(const id of ['reg-number','reg-code','reg-date','reg-over','reg-red-flush','reg-face']){const label=$('#'+id).closest('label');label.classList.remove('single-wide');if(id==='reg-number')label.classList.add('clear-long');grid.append(label);}
  invoice.append(grid,ticketPanel);
