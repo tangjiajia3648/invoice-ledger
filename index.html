@@ -372,7 +372,10 @@ function renderPCRegistration(invoice,lineId,embeddedHost=null){
  const changed=v=>'<span class="pc-detail-change">'+v+'</span>';
  const info=[['供应商',meta.supplier||invoice.seller],['业务员',meta.agent],['发票类别',meta.category],['制单员',meta.creator],['制单时间',meta.created],['单据状态',registrationDocumentState(related.map(x=>x.line.state))],['合计未税金额',pcDetailMoney(net)],['合计税额',pcDetailMoney(known?total-net:null)],['合计价税合计',money(total)],['单据编号',lineId],['备注',meta.remark]];
  const html='<div class="pc-original-header">'+info.map(([k,v])=>'<div class="'+(k==='备注'?'pc-wide':'')+'"><span>'+k+'：</span>'+pcDetailValue(v)+(k==='合计价税合计'?' <span class="face-amount-help" tabindex="0" data-tooltip="本单登记的含税金额合计，不是整张发票的票面金额。">?</span>':'')+'</div>').join('')+'<div class="pc-wide"><span>附件：</span>'+pcDetailValue(meta.attachments?.join('、')||(!meta.cards?'历史发票文件及资料.pdf（历史附件）':'—'))+'</div></div><div id="pc-registration-tabs" class="pc-original-tabs"></div><div id="pc-registration-panel"></div>';
- if(embeddedHost)embeddedHost.innerHTML=html;else open('进项发票登记详情',html,[{label:'关闭',action:close}]);
+ const invoiceExtras='<section style="padding:0 0 20px;margin-bottom:16px"><div class="single-heading"><strong>发票信息</strong></div>'+groups.map((g,i)=>{const c=g.card||{};return '<div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:12px"><span>发票号码：'+pcDetailValue(g.number)+'</span><span>票面含税金额：'+pcDetailMoney(c.face)+' <small style="color:#8491a1">（当次登记保存值）</small></span><span>发票原件：'+(c.file&&c.url?'<button class="link" data-detail-original="'+i+'">'+pcDetailValue(c.file)+'</button>':c.file?pcDetailValue(c.file):'—')+'</span></div>';}).join('')+'</section>';
+ const detailHTML=invoiceExtras+'<div class="single-heading"><strong>登记信息</strong></div>'+html;
+ if(embeddedHost)embeddedHost.innerHTML=detailHTML;else open('进项发票登记详情',detailHTML,[{label:'关闭',action:close}]);
+ document.querySelectorAll('[data-detail-original]').forEach(b=>b.onclick=()=>openInvoiceFile(groups[Number(b.dataset.detailOriginal)].card.url));
  const tabs=[{id:'invoice',label:'发票明细'}];let active='invoice';
  function ordersFor(g){return g.card?.orders??g.items.filter(x=>x.line.order).map(x=>({code:x.line.order,amount:x.line.amount,products:[]}));}
  function draw(){
@@ -380,7 +383,7 @@ function renderPCRegistration(invoice,lineId,embeddedHost=null){
   document.querySelectorAll('[data-pc-tab]').forEach(b=>b.onclick=()=>{active=b.dataset.pcTab;draw();});document.querySelectorAll('[data-pc-close-tab]').forEach(b=>b.onclick=()=>{const id=b.dataset.pcCloseTab;tabs.splice(tabs.findIndex(t=>t.id===id),1);if(active===id)active='invoice';draw();});
   const aux=$('.ticket-detail-section');if(aux)aux.hidden=active!=='invoice';
   if(active==='invoice'){
-   const headers=['序号','操作','发票单位','发票代码','发票号码','发票文件','票面含税金额','是否冲红','总金额','业务员分摊','税额','价税合计','发票日期','发票超期日期','备注','处理结果'];
+   const headers=['序号','操作','发票单位','发票代码','发票号码','发票原件','票面含税金额','是否冲红','总金额','业务员分摊','税额','价税合计','发票日期','发票超期日期','备注','处理结果'];
    $('#pc-registration-panel').innerHTML='<div class="pc-original-scroll"><table class="small-table pc-original-invoices"><thead><tr>'+headers.map(t=>'<th>'+(['票面含税金额','是否冲红','处理结果'].includes(t)?changed(t):t)+(t==='价税合计'?' <span class="face-amount-help" tabindex="0" data-tooltip="本次登记的含税金额合计，不是整张发票的票面金额。">?</span>':'')+'</th>').join('')+'</tr></thead><tbody>'+groups.map((g,i)=>{const c=g.card||{},file=c.file,net=netFor(g),split=c.invoiceStockSalesmanDTOS||c.apportion||[];
    const fileHTML=file&&c.url?'<button class="link" data-reg-file="'+i+'">查看</button>':'—';
    const hasOrders=!c.products&&ordersFor(g).length>0;
@@ -506,7 +509,13 @@ function register(batch=false,prefill=null,variant='new',multi=null){
   const pendingEdit=!!record&&!faceLocked&&valid&&(!hasFace(record)||Number(face)!==Number(record.total));
   summary.hidden=!record&&!valid&&!warning;
   const shownFace=record?(hasFace(record)?money(record.total):'—'):(valid?money(face):'—');
-  summary.innerHTML='<span>'+'票面含税金额'+' <span class="face-amount-help" role="button" tabindex="0" aria-label="票面金额说明" data-tooltip="整张发票的含税总金额，不是本次登记金额。">?</span> <strong>'+shownFace+'</strong></span><span>已匹配金额 <strong>'+money(record?amounts(record).matched:0)+'</strong></span><span class="reg-money-divider"></span><span>'+(pendingEdit?'本次可登记（按本次填写金额）':'本次可登记')+' <strong>'+(valid?money(signed):'—')+'</strong></span>'+(warning?'<div class="reg-ledger-warning" role="status">'+esc(warning)+'</div>':'');
+  summary.innerHTML='<span>'+'票面含税金额'+' <span class="face-amount-help" role="button" tabindex="0" aria-label="票面金额说明" data-tooltip="整张发票的含税总金额，不是本次登记金额。">?</span> <strong>'+shownFace+'</strong></span><span>已匹配金额 <strong>'+money(record?amounts(record).matched:0)+'</strong></span><span class="reg-money-divider"></span><span>'+(pendingEdit?'本次可登记（按本次填写金额）':'本次可登记')+' <strong>'+(valid?money(signed):'—')+'</strong></span>';
+  let bottomWarning=document.querySelector('#reg-bottom-warning');
+  if(!bottomWarning){bottomWarning=document.createElement('div');bottomWarning.id='reg-bottom-warning';bottomWarning.setAttribute('role','status');bottomWarning.style.cssText='color:#ba4933;padding:10px 0;line-height:1.6';const anchor=document.querySelector('#reg-order-summary .single-total')||document.querySelector('#reg-registration-preview');if(anchor)anchor.after(bottomWarning);}
+  const excessWarning=warning.startsWith('本次登记超过剩余额度')?warning:'';
+  bottomWarning.textContent=excessWarning;bottomWarning.hidden=!excessWarning;
+  if(warning&&!excessWarning){const hint=document.createElement('div');hint.className='reg-ledger-warning';hint.textContent=warning;summary.append(hint);}
+
   const editHint=$('#reg-face-edit-hint');if(editHint){editHint.hidden=!pendingEdit;editHint.textContent=pendingEdit?(hasFace(record)?'本次更正为':'本次填写')+money(face)+'，提交审核成功后'+(hasFace(record)?'更新':'补齐')+'台账票面金额。':'';}
   preview.hidden=!valid||!form.orders.length;
   if(valid){const remain=available-Math.abs(total());preview.innerHTML='<span>本次登记金额 <strong>'+money(total())+'</strong></span><span>'+(remain<0?'本次超出':'本次登记后剩余')+' <strong>'+money(remain<0?-remain:Number(face)<0?-remain:remain)+'</strong></span>';}
