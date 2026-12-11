@@ -303,7 +303,7 @@ function render(){
  const line=lines[rowIndex];
  const cells=displayed.map(column=>{
  if(column.id==='registration'){
- return '<td>'+(line?'<button class="link" data-line="'+line.id+'" data-invoice="'+invoice.number+'">'+line.id+'</button>'+(line.state==='完成'?'':'<span class="line-state '+(line.state==='待确认'?'pending':line.state==='审核中'?'review':'deducted')+'">（'+line.state+'）</span>')+registrationFileLink(invoice,line):'-')+'</td>';
+ return '<td>'+(line?'<button class="link" data-line="'+line.id+'" data-invoice="'+invoice.number+'">'+line.id+'</button>'+(!['待确认','审核中'].includes(line.state)?'':'<span class="line-state '+(line.state==='待确认'?'pending':line.state==='审核中'?'review':'deducted')+'">（'+line.state+'）</span>')+registrationFileLink(invoice,line):'-')+'</td>';
  }
  if(column.id===18&&rowIndex===0)return '<td rowspan="'+rows+'">'+collectionFileHTML(invoice)+'</td>';
  if(column.id==='orderAmount'){
@@ -683,11 +683,11 @@ function register(batch=false,prefill=null,variant='new',multi=null){
   $('#reg-number').readOnly=false;$('#reg-number').value=sample.number;$('#reg-face').value='';form.number=sample.number;
   $('#reg-supplier').value=sample.seller;form.supplier=sample.seller;refreshAgent(sample.seller,true);
   lookupLedger();if(!faceLocked)$('#reg-face').value=sample.face;
-  form.face=$('#reg-face').value;$('#reg-date').value='2026-11-25';$('#reg-over').value='2026-11-20';$('#reg-code').value='';$('#reg-remark').value='';$('#reg-type').value='增值税专用发票';$('#reg-category').value='采购发票';
-  $('#reg-color').value=Number(sample.face)<0?'红字':'蓝字';$('#reg-red-flush').checked=Number(sample.face)<0;form.color=$('#reg-color').value;
+  form.face=$('#reg-face').value;$('#reg-date').value='2026-11-25';(document.querySelector('#reg-over')||{}).value='2026-11-20';$('#reg-code').value='';(document.querySelector('#reg-remark')||{}).value='';$('#reg-type').value='增值税专用发票';$('#reg-category').value='采购发票';
+  (document.querySelector('#reg-color')||{}).value=Number(sample.face)<0?'红字':'蓝字';$('#reg-red-flush').checked=Number(sample.face)<0;form.color=(document.querySelector('#reg-color')||{}).value;
   form.file=makeDemoInvoiceFile(sample.number,sample.face);form.url=URL.createObjectURL(form.file);
   $('#reg-file-name').textContent=form.file.name+'（演示文件）';$('#reg-file-view').hidden=$('#reg-file-remove').hidden=$('#reg-file-recognize').hidden=false;$('#reg-file-recognize').disabled=false;$('#reg-upload-first').textContent='更换发票';
-  const source=catalog.find(o=>o.seller===sample.seller);if(source){const o=newOrder(source);o.amount=sample.amount;allocate(o);form.orders=[o];syncApportion();}
+  syncApportion();
   ticketInfoPanel.demo(sample.face);aiFlow.upload({number:sample.number,seller:sample.seller,date:'2026-11-25',code:'',face:key.includes('mismatch')?900:sample.face,color:sample.face<0?'红字':'蓝字',...demoTicketInfo(sample.face)});read();drawOrders();supplierHint();$('#message').textContent='';
   $('#reg-recognition-note').hidden=!sample.warning;$('#reg-recognition-note').textContent=sample.warning||'';
   const desc=$('#register-demo-description');desc.hidden=false;desc.parentElement.hidden=false;desc.textContent='演示场景：'+sample.description;
@@ -716,13 +716,7 @@ function register(batch=false,prefill=null,variant='new',multi=null){
  if(variant==='new')organizeSharedRegistration(ticketInfoPanel.element,prefill,()=>form);
  if(variant==='new'&&!ledgerEntry){
   const example=document.createElement('button');example.id='reg-use-example';example.className='link';example.textContent='使用示例发票';$('#reg-upload-first').after(example);
-  example.onclick=()=>{
-   const data={number:'99000000000000907001',seller:'上海华兴科技有限公司',face:1000,date:'2026-11-25',code:'',color:'蓝字',...demoTicketInfo(1000)};
-   if(applyRecognition(data)===false)return;
-   if(form.url)URL.revokeObjectURL(form.url);form.file=makeDemoInvoiceFile(data.number,data.face);form.url=URL.createObjectURL(form.file);
-   $('#reg-file-name').textContent='示例发票.pdf（原型演示）';$('#reg-file-view').hidden=$('#reg-file-remove').hidden=false;$('#reg-upload-first').textContent='更换发票';
-   $('#current-invoice-seller').value=data.seller;read();aiFlow.upload(data);drawLedgerAmounts();
-  };
+  example.onclick=()=>{const box=document.createElement('div');Object.assign(box.style,{position:'fixed',inset:'0',background:'#0005',zIndex:10000,display:'grid',placeItems:'center'});const panel=document.createElement('div');Object.assign(panel.style,{background:'white',padding:'24px',width:'480px',borderRadius:'6px'});panel.innerHTML='<h3>选择示例发票场景</h3>';for(const [key,label] of [['first','新发票，无台账'],['collected-mismatch','已有台账，已采集（识别金额有差异）'],['mismatch','已有台账，待采集且金额不同'],['exhausted','已有台账，额度已用完']]){const b=document.createElement('button');b.textContent=label;b.style.cssText='display:block;width:100%;margin:12px 0;text-align:left';b.onclick=()=>{box.remove();loadDemoScenario(key);};panel.append(b);}const cancel=document.createElement('button');cancel.textContent='取消';cancel.onclick=()=>box.remove();panel.append(cancel);box.append(panel);box.onclick=e=>{if(e.target===box)box.remove();};document.querySelector('#dialog').append(box);};
  }
 
 
@@ -878,7 +872,7 @@ function renderRegistrationList(){
  drafts.forEach((draft,i)=>registrationRows.push({id:'草稿-'+String(i+1).padStart(3,'0'),seller:draft.supplier||draft.seller||'—',state:'草稿',source:'人工登记',draft,amount:(draft.cards||[]).reduce((s,c)=>s+c.orders.reduce((n,o)=>n+Number(o.amount||0),0),0)}));
  const key=$('#registration-search').value.trim();const visible=registrationRows.filter(r=>(!key||r.id.includes(key))&&(registrationScope==='所有'||registrationScope==='草稿'&&r.state==='草稿'||registrationScope==='完成'&&r.state==='完成'||registrationScope==='进行中'&&['审批中','待确认'].includes(r.state)));
  $('#registration-rows').innerHTML=visible.map((r,i)=>'<tr data-registration="'+registerEscape(r.id)+'"><td><input type="checkbox" aria-label="选择'+registerEscape(r.id)+'"></td><td>'+String(i+1).padStart(2,'0')+'</td><td><button class="link" data-registration-detail="'+registerEscape(r.id)+'">详情</button></td><td>'+registerEscape(r.id)+'</td><td>'+registerEscape(r.seller)+'</td><td>—</td><td class="'+(r.state==='完成'?'status-success':r.state==='审批中'?'line-state pending':'status-progress')+'">'+r.state+'</td><td>'+r.source+'</td><td>采购发票</td><td>—</td><td class="money">'+money(r.amount)+'</td><td>—</td><td>—</td><td>'+registerEscape(r.draft?.remark||'—')+'</td><td>—</td></tr>').join('')||'<tr><td colspan="15" style="text-align:center;padding:36px;color:#8592a1">暂无对应登记单</td></tr>';
- $('#registration-count').textContent='共 '+visible.length+' 条登记单（演示数据）；未提供的原始字段显示“—”。';
+ $('#registration-count').textContent='共 '+visible.length+' 条登记单（演示数据）；列表字段和筛选条件与原页面一致；未提供的原始字段显示“—”。';
  $('#registration-current').textContent='选择登记单，查看发票明细。';
 }
 $('#registration-create').onclick=()=>register();
@@ -1057,7 +1051,7 @@ selectInvoiceTab=function(tab){preHandleSelect(tab);if(tab==='handle')renderHand
 render();
 
 const registrationScenarios=[
- ['first','首次登记：尚无台账'],['pending','已有台账：未采集'],['collected','已有台账：已采集'],['mismatch','未采集：识别金额不一致'],['collected-mismatch','已采集：识别金额不一致'],['insufficient','本次金额超过剩余额度'],['missing','历史台账缺少票面金额'],['red','红字发票继续登记']
+ ['exhausted','额度已用完'],['first','首次登记：尚无台账'],['pending','已有台账：未采集'],['collected','已有台账：已采集'],['mismatch','未采集：识别金额不一致'],['collected-mismatch','已采集：识别金额不一致'],['insufficient','本次金额超过剩余额度'],['missing','历史台账缺少票面金额'],['red','红字发票继续登记']
 ];
 function makeDemoInvoiceFile(number,face){
  const content='BT /F1 20 Tf 60 760 Td (PROTOTYPE DEMO INVOICE) Tj 0 -45 Td /F1 14 Tf (Invoice No: '+number+') Tj 0 -30 Td (Whole gross amount: '+face+') Tj 0 -30 Td (Sample file for local interaction only.) Tj ET';
@@ -1068,7 +1062,7 @@ function makeDemoInvoiceFile(number,face){
 function makeRegistrationScenario(key){
  const index=registrationScenarios.findIndex(([id])=>id===key);if(index<0)return;
  const number='9900000000000000'+String(index+1).padStart(3,'0'),seller='上海华兴科技有限公司';
- const config={first:{face:1000,used:0,amount:600,none:true,description:'尚无台账：票面金额1,000元，本次登记600元。提交后新增台账，已匹配600元、未匹配400元。'},pending:{face:1000,used:600,amount:400,description:'已找到未采集台账：票面1,000元、已匹配600元，本次可登记400元。票面金额可手动更正，提交审核成功后更新。'},collected:{face:1000,used:600,amount:400,synced:true,description:'已找到已采集台账：票面1,000元为只读、已匹配600元，本次最多登记400元。'},mismatch:{face:1000,used:600,amount:300,description:'模拟再次识别出900元，已有票面为1,000元。先保留1,000元；如确认原值错误，可手动改为900元再保存。',warning:'识别金额与已有票面金额不一致，请核对；如原金额有误，请手动更正。（本场景模拟识别900元）'},'collected-mismatch':{face:1000,used:600,amount:400,synced:true,description:'模拟识别900元，已采集金额为1,000元。仍保留1,000元且不可编辑，不被识别结果覆盖。',warning:'识别金额与已采集金额不一致，以采集金额为准。（本场景模拟识别900元）'},insufficient:{face:1000,used:600,amount:500,description:'票面1,000元、已匹配600元，本次输入500元，超过剩余400元。点击保存并提交，可看到拦截提示。'},missing:{face:1000,used:200,amount:300,missing:true,description:'历史台账原来缺少真实票面金额（—）。本次示例核对填写1,000元；保存后补齐，历史登记200元不变。'},red:{face:-1000,used:-600,amount:-400,description:'红字票面－1,000元、已匹配－600元，本次登记－400元，提交后全额匹配。'}}[key];
+ const config={exhausted:{face:1000,used:1000,amount:0,synced:true,description:'票面1,000元，已匹配1,000元，可登记0元，不能提交新增登记。'},first:{face:1000,used:0,amount:600,none:true,description:'尚无台账：票面金额1,000元，本次登记600元。提交后新增台账，已匹配600元、未匹配400元。'},pending:{face:1000,used:600,amount:400,description:'已找到未采集台账：票面1,000元、已匹配600元，本次可登记400元。票面金额可手动更正，提交审核成功后更新。'},collected:{face:1000,used:600,amount:400,synced:true,description:'已找到已采集台账：票面1,000元为只读、已匹配600元，本次最多登记400元。'},mismatch:{face:1000,used:600,amount:300,description:'模拟再次识别出900元，已有票面为1,000元。先保留1,000元；如确认原值错误，可手动改为900元再保存。',warning:'识别金额与已有票面金额不一致，请核对；如原金额有误，请手动更正。（本场景模拟识别900元）'},'collected-mismatch':{face:1000,used:600,amount:400,synced:true,description:'模拟识别900元，已采集金额为1,000元。仍保留1,000元且不可编辑，不被识别结果覆盖。',warning:'识别金额与已采集金额不一致，以采集金额为准。（本场景模拟识别900元）'},insufficient:{face:1000,used:600,amount:500,description:'票面1,000元、已匹配600元，本次输入500元，超过剩余400元。点击保存并提交，可看到拦截提示。'},missing:{face:1000,used:200,amount:300,missing:true,description:'历史台账原来缺少真实票面金额（—）。本次示例核对填写1,000元；保存后补齐，历史登记200元不变。'},red:{face:-1000,used:-600,amount:-400,description:'红字票面－1,000元、已匹配－600元，本次登记－400元，提交后全额匹配。'}}[key];
  const sample={number,seller,...config};const old=invoices.findIndex(i=>i.number===number&&i.demoScenario);if(old>=0)invoices.splice(old,1);
  if(!config.none){const i={number,seller,total:config.missing?null:config.face,synced:!!config.synced,origin:config.synced?'金蝶自动拉取':'手工登记',demoScenario:true,lines:[makeLine('DEMO-'+(index+1),'PO-0848 / 001',config.used,'完成',config.synced?'系统':'人工')],events:[]};invoices.push(i);recordLedgerChange(i,config.synced?'系统采集与匹配（演示初始数据）':'手工登记提交（演示初始数据）',config.synced?'系统':'张石磊',null);}
  else {const existing=invoices.find(i=>i.number===number);if(existing)sample.number=number+String(Date.now()).slice(-4);}
@@ -1555,5 +1549,11 @@ function showPCProductPicker(r,popup,head){
  panel.addEventListener('click',e=>{if(e.target.dataset.pcSkuDelete!==undefined){selected.splice(+e.target.dataset.pcSkuDelete,1);draw();}});draw();
 }
 const pcProductStyle=document.createElement('style');pcProductStyle.textContent='.pc-product-picker{max-width:calc(100% - 40px)}.pc-product-filters{display:flex;gap:10px;margin:12px 0}.pc-product-scroll{overflow:auto}.pc-product-scroll table{min-width:960px}.pc-product-scroll input[type=number]{width:100px!important;min-width:80px!important}.modern-product-form .product-form-section>h3{display:block!important;height:18px!important;min-height:18px!important;padding:0 0 0 8px!important;line-height:18px!important;margin:10px 0!important}.modern-product-form .product-form-section>h3:before,.modern-product-form .product-form-section>h3:after{display:none!important}';document.head.append(pcProductStyle);
+
+
+// Keep invoice amount differences beside the summary, outside the field grid.
+function placeInvoiceDifferenceNote(){const note=document.querySelector('#reg-recognition-note'),summary=document.querySelector('#reg-ledger-summary');if(note&&summary&&summary.nextElementSibling!==note){summary.after(note);note.style.cssText='display:block;box-sizing:border-box;width:100%;margin:8px 0 12px;padding:8px 12px;color:#b86a00;background:#fff7e6;line-height:1.6';}}
+new MutationObserver(placeInvoiceDifferenceNote).observe(document.querySelector('#dialog'),{childList:true,subtree:true});
+placeInvoiceDifferenceNote();
 
 </script></html>
